@@ -13,6 +13,13 @@ import (
 // setup worker
 var wg sync.WaitGroup
 
+// flag variables
+var (
+	FileName   string
+	Concurency int
+	Timeout    time.Duration
+)
+
 // function to check url
 type Result struct {
 	Link          string
@@ -42,32 +49,31 @@ func checkURL(client *http.Client, url string) Result {
 	return result
 }
 
-func main() {
-	// setup flags
-	file_name := flag.String("f", "", "fichier contenant les URLs")
-	concurrency := flag.Int("c", 10, "nombre de workers")
-	timeout := flag.Duration("timeout", 3*time.Second, "timeout par requête (ex: 2s, 500ms)")
-
+func init() {
+	flag.StringVar(&FileName, "f", "", "fichier contenant les URLs")
+	flag.IntVar(&Concurency, "c", 10, "nombre de workers")
+	flag.DurationVar(&Timeout, "timeout", 3*time.Second, "timeout par requête (ex: 2s, 500ms)")
 	flag.Parse()
 
 	// checking if flags
-	if *file_name == "" {
+	if FileName == "" {
 		fmt.Println("The flag -f file is required")
 		os.Exit(1)
-	}
-	if *concurrency <= 0 {
+	} else if Concurency <= 0 {
 		fmt.Println("The flag -c concurrency must be a positive integer")
 		os.Exit(1)
 	}
+}
 
+func main() {
 	// create an http client
-	client := &http.Client{Timeout: *timeout}
+	client := &http.Client{Timeout: Timeout}
 
 	// setup results channel
 	results := make(chan Result)
 
 	// get the data of the file
-	file, err := os.ReadFile(*file_name)
+	file, err := os.ReadFile(FileName)
 	if err != nil {
 		return
 	}
@@ -77,7 +83,7 @@ func main() {
 	links := linkRe.FindAllString(string(file), -1)
 
 	// checking for every link
-	sem := make(chan struct{}, *concurrency) // limit of workers
+	sem := make(chan struct{}, Concurency) // limit of workers
 
 	go func() {
 		for _, link := range links {
